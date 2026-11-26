@@ -1,0 +1,8 @@
+region,product,units,revenue
+North,Notebook,120,"1,440.00"
+South,Notebook,80,960.00
+North,Pen,300,450.00
+East,Pen,150,225.00
+East,Stapler,20,"180.50"
+South,Stapler,n/a,0
+West,"Desk lamp, small",15,

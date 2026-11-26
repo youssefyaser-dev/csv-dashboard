@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSV Dashboard</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1c2330}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}.card{flex:1;min-width:150px;background:#f3f5f9;border-radius:8px;padding:12px}
+.card b{display:block;font-size:22px}select,input{padding:6px;margin-right:8px}
+.bar{display:flex;align-items:center;margin:4px 0;font-size:14px}.bar .l{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .f{height:18px;background:#2f6fed;border-radius:3px;margin:0 8px}table{border-collapse:collapse;width:100%;margin-top:16px}
+td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.err{color:#b00020}
+</style></head><body>
+<h1>CSV Dashboard</h1>
+<p>Open a CSV file with a header row. Pick a category column and a numeric column. Everything runs in your browser; the file is not uploaded anywhere.</p>
+<input type="file" id="file" accept=".csv,text/csv">
+<span id="pick" hidden>Category <select id="cat"></select> Value <select id="val"></select></span>
+<div id="msg" class="err"></div>
+<div class="cards" id="cards"></div><div id="bars"></div><table id="tbl"></table>
+<script src="dashboard.js"></script>
+<script>
+let rows = null;
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString(undefined, {maximumFractionDigits: 2});
+function draw() {
+  try {
+    const s = summarize(rows, $('cat').value, $('val').value);
+    $('msg').textContent = s.skipped ? s.skipped + ' row(s) skipped (value is not a number)' : '';
+    $('cards').innerHTML = ['Total', fmt(s.total), 'Rows', s.count, 'Average', fmt(s.average)]
+      .reduce((a, x, i, arr) => i % 2 ? a : a + '<div class="card">' + x + '<b>' + arr[i + 1] + '</b></div>', '');
+    const max = Math.max(...s.cats.map(c => Math.abs(c[1])), 1);
+    $('bars').innerHTML = s.cats.slice(0, 12).map(([k, v]) =>
+      '<div class="bar"><span class="l"></span><span class="f" style="width:' + Math.round(Math.abs(v) / max * 300) + 'px"></span>' + fmt(v) + '</div>').join('');
+    [...$('bars').querySelectorAll('.l')].forEach((el, i) => el.textContent = s.cats[i][0]);
+    $('tbl').innerHTML = '<tr><th>Category</th><th>Total</th></tr>';
+    s.cats.forEach(([k, v]) => { const tr = $('tbl').insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = fmt(v); });
+  } catch (e) { $('msg').textContent = e.message; }
+}
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => {
+    rows = parseCSV(t);
+    if (rows.length < 2) { $('msg').textContent = 'No data rows found'; return; }
+    for (const id of ['cat', 'val']) $(id).innerHTML = rows[0].map(h => '<option></option>').join('');
+    for (const id of ['cat', 'val']) [...$(id).options].forEach((o, i) => { o.value = o.textContent = rows[0][i]; });
+    $('val').selectedIndex = Math.min(rows[0].length - 1, 1);
+    $('pick').hidden = false; draw();
+  });
+};
+$('cat').onchange = $('val').onchange = draw;
+</script></body></html>
